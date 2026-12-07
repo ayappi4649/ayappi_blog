@@ -177,6 +177,12 @@ body.locked .dash { display: none; }
 .body figcaption { margin-top: 8px; font-size: 13px; line-height: 1.7; color: var(--ink-soft); text-align: center; outline: none; border-radius: 6px; padding: 2px 4px; }
 .body figcaption:empty::before { content: "キャプションを追加…"; color: var(--placeholder); }
 .body figure.sel img { outline: 2px solid var(--frog); outline-offset: 3px; }
+.body .yt { position: relative; margin: 28px 0 22px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #000; cursor: pointer; }
+.body .yt[data-vertical] { aspect-ratio: 9 / 16; max-width: 300px; margin-inline: auto; }
+.body .yt img { width: 100%; height: 100%; object-fit: cover; border-radius: 0; opacity: .92; }
+.body .yt::before { content: ""; position: absolute; inset: 0; margin: auto; width: 64px; height: 44px; border-radius: 12px; background: rgba(255, 0, 0, .9); content: "\25B6"; color: #fff; display: grid; place-items: center; font-size: 18px; z-index: 1; }
+.body .yt::after { content: "YouTube 動画（クリックで選択・Delete で削除）"; position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; background: rgba(0, 0, 0, .65); color: #fff; font-size: 11.5px; line-height: 1.6; }
+.body .yt.sel { outline: 2px solid var(--frog); outline-offset: 3px; }
 .body mark.hl { background: var(--frog-belly); color: inherit; box-shadow: 0 0 0 2px var(--frog); border-radius: 3px; }
 .body a { color: inherit; }
 .body iframe { max-width: 100%; }
@@ -388,6 +394,7 @@ body.locked .dash { display: none; }
               <button class="tool" id="linkBtn" title="リンク"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 006 .5l3-3a4 4 0 00-5.7-5.7l-1.5 1.5"/><path d="M14 10a4 4 0 00-6-.5l-3 3a4 4 0 005.7 5.7l1.5-1.5"/></svg></button>
               <span class="tool-sep"></span>
               <button class="tool" id="imgBtn" title="画像を挿入"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>画像</button>
+              <button class="tool" id="videoBtn" title="YouTube 動画を埋め込む"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="M10 9.2v5.6l4.8-2.8z" fill="currentColor"/></svg>動画</button>
               <input type="file" id="file" accept="image/*" multiple hidden>
               <span style="margin-left:auto"></span>
               <button class="tool" data-cmd="undo" title="元に戻す"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button>

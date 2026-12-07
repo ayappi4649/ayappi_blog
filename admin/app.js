@@ -554,12 +554,53 @@
     return fig;
   }
   body.addEventListener("click", function (e) {
-    $$(".body figure").forEach(function (f) { f.classList.remove("sel"); });
+    $$(".body figure, .body .yt").forEach(function (f) { f.classList.remove("sel"); });
+    var v = e.target.closest(".yt"); if (v) { v.classList.add("sel"); return; }
     var f = e.target.closest("figure"); if (f && e.target.tagName === "IMG") f.classList.add("sel");
   });
   body.addEventListener("keydown", function (e) {
-    var f = $(".body figure.sel");
+    var f = $(".body figure.sel, .body .yt.sel");
     if (f && (e.key === "Backspace" || e.key === "Delete") && !e.target.closest("figcaption")) { e.preventDefault(); f.remove(); dirty(); }
+  });
+
+  /* ── YouTube 動画 ───────────────────────── */
+  /* エディタではサムネイルのカードで表示し、HTML にするときに埋め込みへ変換する */
+  function ytCard(o) {
+    var el = document.createElement("div");
+    el.className = "yt"; el.setAttribute("contenteditable", "false");
+    el.dataset.yt = o.id; if (o.start) el.dataset.start = o.start; if (o.vertical) el.dataset.vertical = "1";
+    if (o.title) el.dataset.title = o.title;
+    if (o.raw) el.dataset.raw = o.raw;
+    el.innerHTML = '<img src="https://i.ytimg.com/vi/' + o.id + '/hqdefault.jpg" alt="">';
+    return el;
+  }
+  /* after の後ろに入れる。replace を渡したらその行と入れ替える */
+  function insertVideo(o, after, replace) {
+    var card = ytCard(o);
+    if (replace) replace.replaceWith(card);
+    else if (after && after.parentNode === body) after.after(card); else body.appendChild(card);
+    var p = document.createElement("p"); p.innerHTML = "<br>"; card.after(p);
+    var r = document.createRange(), sel = window.getSelection(); r.setStart(p, 0); r.collapse(true); sel.removeAllRanges(); sel.addRange(r);
+    dirty();
+  }
+  $("#videoBtn").addEventListener("mousedown", function (e) { e.preventDefault(); });
+  $("#videoBtn").addEventListener("click", function () {
+    var anchor = currentBlock();
+    var url = prompt("YouTube 動画の URL を貼り付けてください\n（例：https://youtu.be/xxxx、https://www.youtube.com/watch?v=xxxx、ショート動画も OK）", "");
+    if (!url) return;
+    var o = L.parseYouTube(url);
+    if (!o) { toast({ error: true, title: "YouTube の URL として読み取れませんでした", msg: "動画ページの URL か、「共有」でコピーした URL を貼ってください" }); return; }
+    insertVideo(o, anchor);
+  });
+  /* 空の行に YouTube の URL だけを貼り付けたら動画にする */
+  body.addEventListener("paste", function (e) {
+    var text = (e.clipboardData && e.clipboardData.getData("text/plain") || "").trim();
+    if (!text || /\s/.test(text)) return;
+    var o = L.parseYouTube(text); if (!o) return;
+    var block = currentBlock();
+    if (!block || block.nodeType !== 1 || (block.textContent || "").trim()) return;
+    e.preventDefault();
+    insertVideo(o, null, block);
   });
 
   /* ── 工程 ─────────────────────────────── */
@@ -719,6 +760,11 @@
       var fc = n.hasAttribute("data-cls") ? n.getAttribute("data-cls") : "post-figure";
       return "<figure" + (fc ? ' class="' + esc(fc) + '"' : "") + ">\n  " + ser(img) + (c ? "\n  <figcaption>" + c + "</figcaption>" : "") + "\n</figure>";
     }
+    if (n.dataset && n.dataset.yt) {
+      /* 既存記事の埋め込みは書き方を変えずにそのまま戻す */
+      if (n.dataset.raw) return n.dataset.raw;
+      return L.youTubeEmbed(n.dataset.yt, Number(n.dataset.start) || 0, n.dataset.title, !!n.dataset.vertical);
+    }
     if (t === "div" && n.getAttribute("class")) {
       return '<div class="' + esc(n.getAttribute("class")) + '">\n  ' + Array.prototype.map.call(n.childNodes, ser).join("").trim() + "\n</div>";
     }
@@ -758,7 +804,14 @@
       else if (!/^(https?:|data:)/.test(src)) img.src = base + src.replace(/^\.\//, "");
     });
     Array.prototype.forEach.call(tpl.content.querySelectorAll("figure"), function (f) { f.setAttribute("data-cls", f.getAttribute("class") || ""); f.removeAttribute("class"); });
-    Array.prototype.forEach.call(tpl.content.querySelectorAll("div[class], iframe, video, audio"), function (el) { el.setAttribute("contenteditable", "false"); });
+    Array.prototype.forEach.call(tpl.content.querySelectorAll("iframe"), function (fr) {
+      var o = L.parseYouTube(fr.getAttribute("src") || ""); if (!o) return;
+      var wrap = fr.parentNode && fr.parentNode.nodeType === 1 && fr.parentNode.classList.contains("video-embed") && fr.parentNode.querySelectorAll("iframe").length === 1 ? fr.parentNode : fr;
+      o.title = fr.getAttribute("title") || ""; o.raw = wrap.outerHTML.trim();
+      o.vertical = /aspect-ratio:\s*9\s*\/\s*16/.test(fr.getAttribute("style") || "");
+      wrap.replaceWith(ytCard(o));
+    });
+    Array.prototype.forEach.call(tpl.content.querySelectorAll("div[class]:not(.yt), iframe, video, audio"), function (el) { el.setAttribute("contenteditable", "false"); });
     var d = document.createElement("div"); d.appendChild(tpl.content);
     return d.innerHTML;
   }
@@ -789,7 +842,19 @@
         '<header class="site-header"><div class="site-header__inner"><a class="site-header__title" href="./index.html">Ayappi Blog</a><div class="site-header__tagline">Life is not colorful, life is coloring</div><a class="site-header__about" href="./about.html">About Me</a></div></header>' +
         '<main class="page"><div class="page-inner"><a class="back-link" href="./index.html">←</a><article class="article"><header><h1 class="article-title">' + esc(title.value || "（無題）") + '</h1><p class="article-date">' + esc(displayDate(date.value)) + '</p></header><section class="article-body">' + safe + "</section></article></div></main></body></html>";
       var fr = $("#frame");
-      fr.onload = function () { try { fr.style.height = Math.max(600, fr.contentDocument.documentElement.scrollHeight + 20) + "px"; } catch (e) { /* noop */ } };
+      fr.onload = function () {
+        try {
+          var cd = fr.contentDocument;
+          Array.prototype.forEach.call(cd.querySelectorAll("iframe"), function (f) {
+            var o = L.parseYouTube(f.getAttribute("src") || ""); if (!o) return;
+            var box = cd.createElement("a");
+            box.href = "https://www.youtube.com/watch?v=" + o.id + (o.start ? "&t=" + o.start + "s" : "");
+            box.setAttribute("style", (f.getAttribute("style") || "aspect-ratio: 16 / 9;") + ";display:block;width:" + (f.getAttribute("width") || "100%").replace(/^(\d+)$/, "$1px") + ";max-width:100%;position:relative;background:#000 url(https://i.ytimg.com/vi/" + o.id + "/hqdefault.jpg) center/cover no-repeat;border-radius:4px;" + (f.getAttribute("height") && !/height:\s*auto/.test(f.getAttribute("style") || "") ? "height:" + f.getAttribute("height") + "px;" : ""));
+            box.innerHTML = '<span style="position:absolute;inset:0;margin:auto;width:68px;height:48px;border-radius:12px;background:rgba(255,0,0,.9);display:grid;place-items:center"><span style="width:0;height:0;border-left:18px solid #fff;border-top:11px solid transparent;border-bottom:11px solid transparent;margin-left:4px"></span></span>';
+            f.replaceWith(box);
+          });
+        } catch (e) { /* noop */ }
+        try { fr.style.height = Math.max(600, fr.contentDocument.documentElement.scrollHeight + 20) + "px"; } catch (e) { /* noop */ } };
       fr.srcdoc = doc;
       $("#url").textContent = siteBase().replace(/^https?:\/\//, "") + "article.html?id=" + nextArticleId();
       $("#tabPost").textContent = postPath(cur).replace(/^posts\//, "");

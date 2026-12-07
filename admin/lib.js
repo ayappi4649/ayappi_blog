@@ -123,10 +123,45 @@
     return before + after.replace(/^[ \t]*\r?\n/, "");
   }
 
+  /* YouTube の URL（watch / youtu.be / shorts / embed / live）→ { id, start } */
+  function parseYouTube(url) {
+    var u;
+    try { u = new URL(String(url || "").trim()); } catch (e) { return null; }
+    var host = u.hostname.replace(/^(www|m|music)\./, ""), id = null, m;
+    if (host === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+    else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      if (u.pathname === "/watch") id = u.searchParams.get("v");
+      else if ((m = /^\/(shorts|embed|live|v)\/([^/?#]+)/.exec(u.pathname))) id = m[2];
+    }
+    var vertical = /^\/shorts\//.test(u.pathname);
+    if (!id || !/^[A-Za-z0-9_-]{11}$/.test(id)) return null;
+    var t = u.searchParams.get("t") || u.searchParams.get("start") || "", start = 0;
+    if (/^\d+$/.test(t)) start = Number(t);
+    else if ((m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(t)) && t) start = (Number(m[1]) || 0) * 3600 + (Number(m[2]) || 0) * 60 + (Number(m[3]) || 0);
+    return { id: id, start: start, vertical: vertical };
+  }
+
+  /* 既存の記事と同じ形の埋め込み HTML（スマホでも 16:9 で表示） */
+  function youTubeEmbed(id, start, title, vertical) {
+    return '<div class="video-embed">\n' +
+      '  <iframe\n' +
+      '    width="100%"\n' +
+      '    height="315"\n' +
+      (vertical ? '    style="aspect-ratio: 9 / 16; height: auto; max-width: 360px; display: block; margin: 0 auto;"\n' : '    style="aspect-ratio: 16 / 9; height: auto;"\n') +
+      '    src="https://www.youtube.com/embed/' + id + (start ? "?start=" + start : "") + '"\n' +
+      '    title="' + String(title || "YouTube video").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;") + '"\n' +
+      '    frameborder="0"\n' +
+      '    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"\n' +
+      '    referrerpolicy="strict-origin-when-cross-origin"\n' +
+      '    allowfullscreen>\n' +
+      '  </iframe>\n' +
+      '</div>';
+  }
+
   var api = {
     parseArticles: parseArticles, formatDate: formatDate, toIsoDate: toIsoDate, nextId: nextId,
     fileBase: fileBase, eolOf: eolOf, imageName: imageName, uniqueName: uniqueName,
-    entryText: entryText, addEntry: addEntry, updateEntry: updateEntry, removeEntry: removeEntry, findBlock: findBlock
+    parseYouTube: parseYouTube, youTubeEmbed: youTubeEmbed, entryText: entryText, addEntry: addEntry, updateEntry: updateEntry, removeEntry: removeEntry, findBlock: findBlock
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.StudioLib = api;
